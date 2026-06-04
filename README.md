@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Zinc Store — Modular File Structure
 
-## Getting Started
+## Where everything lives
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+src/
+├── types/
+│   └── index.ts              ← ALL shared TypeScript interfaces (Product, CartItem, Order…)
+│
+├── lib/
+│   ├── utils.ts              ← fmt(), toKobo(), cn(), generateRef(), truncate()
+│   └── api.ts                ← All fetch calls to backend (getProducts, createOrder, verifyPayment)
+│
+├── context/
+│   └── CartContext.tsx       ← Cart state (add, remove, increment, decrement, clear, total, count)
+│
+├── hooks/
+│   └── useScramble.ts        ← Matrix scramble text animation hook
+│
+├── data/
+│   └── products.ts           ← PRODUCTS array, FILTERS, NG_STATES
+│
+├── components/
+│   ├── ui/
+│   │   ├── ClothingSVG.tsx   ← SVG clothing illustrations (bomber, jeans, sweater, cargo, shirt)
+│   │   ├── ProductCard.tsx   ← Individual product card with hover size selector + add to cart
+│   │   ├── ScrollReveal.tsx  ← motion/react scroll-triggered reveal wrapper
+│   │   └── Carousel.tsx      ← Draggable 3D fan carousel
+│   └── cart/
+│       ├── CartButton.tsx    ← Navbar cart icon (only shows when count > 0)
+│       ├── CartModal.tsx     ← Slide-in cart drawer with qty controls
+│       └── CheckoutModal.tsx ← 2-step checkout form + Paystack integration
+│
+└── app/
+    ├── page.tsx              ← ZincLanding (homepage)
+    ├── collections/
+    │   └── page.tsx          ← ZincCollections (uses all cart modules)
+    ├── lookbook/
+    │   └── page.tsx          ← ZincLookbook
+    ├── about/
+    │   └── page.tsx          ← ZincAbout
+    ├── contact/
+    │   └── page.tsx          ← ZincContact
+    └── api/                  ← Backend routes (next step)
+        ├── products/
+        │   └── route.ts      ← GET /api/products
+        ├── orders/
+        │   └── route.ts      ← POST /api/orders
+        └── paystack/
+            └── verify/
+                └── route.ts  ← POST /api/paystack/verify
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Import aliases (tsconfig.json paths)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Make sure your `tsconfig.json` has these path aliases:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```json
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}
+```
 
-## Learn More
+## How components import each other
 
-To learn more about Next.js, take a look at the following resources:
+```ts
+// In any component:
+import type { Product, CartItem } from "@/types";
+import { fmt, toKobo } from "@/lib/utils";
+import { useCart } from "@/context/CartContext";
+import { useScramble } from "@/hooks/useScramble";
+import { ClothingSVG } from "@/components/ui/ClothingSVG";
+import { ProductCard } from "@/components/ui/ProductCard";
+import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { Carousel } from "@/components/ui/Carousel";
+import { CartButton } from "@/components/cart/CartButton";
+import { CartModal } from "@/components/cart/CartModal";
+import { CheckoutModal } from "@/components/cart/CheckoutModal";
+import { PRODUCTS, FILTERS, NG_STATES } from "@/data/products";
+import { createOrder, verifyPayment } from "@/lib/api";
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Next step — Backend
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Run these to set up the backend:
 
-## Deploy on Vercel
+```bash
+npm install prisma @prisma/client
+npm install resend           # for order confirmation emails
+npx prisma init
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Then add your environment variables to `.env.local`:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+DATABASE_URL="postgresql://..."    # Neon free tier
+PAYSTACK_SECRET_KEY="sk_live_..."
+RESEND_API_KEY="re_..."
+NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY="pk_live_..."
+```
